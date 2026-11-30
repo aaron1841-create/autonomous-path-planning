@@ -8,6 +8,9 @@
 #
 # 실행 파일은 `*.out`으로 만든다. .gitignore가 그것만 걸러낸다.
 
+ifeq ($(origin CC),default)
+CC = gcc
+endif
 CC ?= gcc
 CFLAGS ?= -std=c17 -Wall -Wextra -O2
 LDLIBS ?= -lm
@@ -15,7 +18,7 @@ LDLIBS ?= -lm
 # `-I`는 아래 패턴 규칙이 대상 파일의 폴더로 붙인다. 여기서 고정하지 않는다.
 DEBUGFLAGS ?= -std=c17 -Wall -Wextra -g -O0
 
-.PHONY: all run run-c run-py test test-c test-py debug clean
+.PHONY: all run run-c run-py benchmark test test-c test-py debug clean
 
 all: test
 
@@ -27,6 +30,9 @@ run-c: src/main.out
 run-py:
 	@python3 src/main.py
 
+benchmark: src/benchmark.out
+	@/usr/bin/python3 scripts/benchmark.py --mode small --compiler "$(CC)" --compile-flags "$(CFLAGS)"
+
 test: test-c test-py
 
 test-c: tests/test_sort.out tests/test_planner_common.out tests/test_astar.out tests/test_rrt.out tests/test_prm.out
@@ -36,7 +42,7 @@ test-c: tests/test_sort.out tests/test_planner_common.out tests/test_astar.out t
 	@./tests/test_rrt.out
 	@./tests/test_prm.out
 
-test-py:
+test-py: src/benchmark.out
 	@python3 -m unittest discover -s tests -v
 
 debug: src/main.debug.out
@@ -66,6 +72,9 @@ tests/test_rrt.out: tests/test_rrt.c src/rrt.c src/rrt.h src/planner_common.c sr
 
 tests/test_prm.out: tests/test_prm.c src/prm.c src/prm.h src/planner_common.c src/planner_common.h
 	$(CC) $(CFLAGS) -Isrc -o $@ tests/test_prm.c src/prm.c src/planner_common.c $(LDLIBS)
+
+src/benchmark.out: src/benchmark.c src/astar.c src/astar.h src/rrt.c src/rrt.h src/prm.c src/prm.h src/planner_common.c src/planner_common.h
+	$(CC) $(CFLAGS) -Isrc -DBENCHMARK_COMPILER='"$(CC)"' -DBENCHMARK_BUILD_FLAGS='"$(CFLAGS)"' -o $@ src/benchmark.c src/astar.c src/rrt.c src/prm.c src/planner_common.c $(LDLIBS)
 
 clean:
 	rm -f src/*.out tests/*.out

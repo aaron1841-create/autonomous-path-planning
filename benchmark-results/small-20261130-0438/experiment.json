@@ -1,0 +1,66 @@
+{
+  "astar_resolutions": [
+    100
+  ],
+  "compile_command": [
+    "make",
+    "-B",
+    "CC=gcc",
+    "CFLAGS=-std=c17 -Wall -Wextra -O2",
+    "src/benchmark.out"
+  ],
+  "compile_flags": "-std=c17 -Wall -Wextra -O2",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "created_utc": "2026-11-30T04:45:00.343896+00:00",
+  "densities_percent": [
+    20
+  ],
+  "experiment_id": "small-20261130T044459300277Z",
+  "format_version": 1,
+  "invalid_paths": 0,
+  "map_files": [
+    "/work/benchmark-results/small-20261130-0438/maps/open_20_001_seed_1.map",
+    "/work/benchmark-results/small-20261130-0438/maps/narrow_20_001_seed_1.map",
+    "/work/benchmark-results/small-20261130-0438/maps/maze_20_001_seed_1.map"
+  ],
+  "map_kinds": [
+    "open",
+    "narrow",
+    "maze"
+  ],
+  "map_size": [
+    1000,
+    1000
+  ],
+  "maps_per_condition": 1,
+  "mode": "small",
+  "outputs": {
+    "raw_csv": "/work/benchmark-results/small-20261130-0438/results.csv",
+    "summary_csv": "/work/benchmark-results/small-20261130-0438/summary.csv"
+  },
+  "planned_runs": 21,
+  "platform": "Linux-6.8.0-1070-azure-x86_64-with-glibc2.41",
+  "prm": {
+    "neighbors": 12,
+    "rationale": {
+      "neighbors": "12 nearest neighbors gives a moderately connected roadmap without making each node's collision-check cost excessive.",
+      "samples": "400 free-space samples provide roadmap coverage while keeping the exhaustive neighbor and collision work practical under 5 seconds."
+    },
+    "samples": 400
+  },
+  "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+  "random_seed_first": 1,
+  "random_seeds_per_map": 3,
+  "recorded_rows": 21,
+  "rrt": {
+    "max_iterations": 20000,
+    "rationale": {
+      "max_iterations": "20,000 sample attempts provides a reproducible work ceiling; the independent 5-second limit remains authoritative.",
+      "step_size": "25 map units (2.5 generator cells) balances progress with collision-checked passage through narrow corridors."
+    },
+    "step_size": 25.0
+  },
+  "successful_runs": 11,
+  "time_limit_ms": 5000.0,
+  "timeout_runs": 0
+}
