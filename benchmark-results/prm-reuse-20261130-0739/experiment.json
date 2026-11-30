@@ -1,0 +1,66 @@
+{
+  "algorithm": "PRM",
+  "benchmark_binary": "/work/src/benchmark.out",
+  "created_utc": "2026-11-30T07:46:58.322151+00:00",
+  "experiment_id": "prm-reuse-comparison-20261130T074551Z",
+  "format_version": 1,
+  "maps": {
+    "maze_20_001": {
+      "actual_density_percent": 20.0,
+      "goal": [
+        945.0,
+        965.0
+      ],
+      "kind": "maze",
+      "map_file": "/work/benchmark-results/full-recommended-20261130-0502/maps/maze_20_001_seed_1.map",
+      "start": [
+        55.0,
+        55.0
+      ],
+      "target_density_percent": 20
+    },
+    "narrow_20_001": {
+      "actual_density_percent": 20.0,
+      "goal": [
+        45.0,
+        955.0
+      ],
+      "kind": "narrow",
+      "map_file": "/work/benchmark-results/full-recommended-20261130-0502/maps/narrow_20_001_seed_1.map",
+      "start": [
+        45.0,
+        55.0
+      ],
+      "target_density_percent": 20
+    },
+    "open_20_001": {
+      "actual_density_percent": 20.0,
+      "goal": [
+        995.0,
+        995.0
+      ],
+      "kind": "open",
+      "map_file": "/work/benchmark-results/full-recommended-20261130-0502/maps/open_20_001_seed_1.map",
+      "start": [
+        5.0,
+        5.0
+      ],
+      "target_density_percent": 20
+    }
+  },
+  "neighbors": 30,
+  "paired_design": "For each map and roadmap seed, both conditions use the same map, endpoints, sample count, neighbor count, and seed. Rebuild runs build a fresh roadmap for each query; reuse runs build once and query that roadmap repeatedly.",
+  "platform": "Linux-6.8.0-1070-azure-x86_64-with-glibc2.41",
+  "python": "3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]",
+  "queries_per_roadmap": 5,
+  "raw_results": "/work/benchmark-results/prm-reuse-20261130-0739/results.csv",
+  "rows": 300,
+  "samples": 1000,
+  "seed_count": 10,
+  "seed_first": 20001,
+  "status_counts": {
+    "no_path": 40,
+    "success": 260
+  },
+  "time_limit_ms": 5000
+}

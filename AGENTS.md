@@ -21,9 +21,10 @@ src/    sort.h · sort.c · main.c · sort.py · main.py
 tests/  test_sort.c · test_sort.py
 ```
 
-- **외부 라이브러리를 쓰지 않는다.** C는 표준 라이브러리만, Python은 표준
-  모듈만. C 테스트도 프레임워크 없이 직접 쓴다. 이미지에 무언가를 더 깔아야
-  하는 코드는 넣지 않는다.
+- **핵심 구현과 테스트는 외부 라이브러리를 쓰지 않는다.** C는 표준 라이브러리만,
+  Python은 표준 모듈만. C 테스트도 프레임워크 없이 직접 쓴다. 분석 전용
+  `scripts/plot_results.py`만 선택 의존성인 `requirements-analysis.txt`의
+  matplotlib을 사용하며, 이를 이미지나 핵심 실행환경에 추가하지 않는다.
 - **실행 파일은 `*.out`으로 만든다.** `.gitignore`가 그것만 걸러낸다.
   확장자 없는 이름으로 컴파일하면 Linux 바이너리가 커밋에 섞인다.
 - C와 Python은 같은 알고리즘을 같은 이름의 함수로 구현한다. 파일명은 각
