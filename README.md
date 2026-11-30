@@ -1,209 +1,86 @@
-# algorithm-env
+# 자율주행 2D 경로 계획 비교
 
-2026-2 **고급알고리즘**(SIT2001-01)의 **실습 환경 template**입니다.
-컴파일러와 Python이 들어 있는 컨테이너, `src`/`tests` 뼈대, 그리고 그것이
-실제로 도는지 보여 주는 정렬 예제 하나가 들어 있습니다.
+1000×1000 정적 지도에서 C로 구현한 A*, RRT, PRM을 비교하고, 저장된 실험 경로와 측정값을 정적 웹사이트에서 살펴보는 프로젝트입니다. 차량은 점 질점(point robot)으로 모델링하며 크기·조향·동역학은 다루지 않습니다. 자세한 실험 정의는 [SPEC.md](SPEC.md), 데이터 검증과 결과 해석은 [ANALYSIS.md](ANALYSIS.md)를 참고하세요.
 
-- 강의 자료: [lec-algorithm.github.io/lecture](https://lec-algorithm.github.io/lecture/)
-- 강의 예제 코드: [lec-algorithm/algorithm-code](https://github.com/lec-algorithm/algorithm-code)
-- 시각화 자료: [lec-algorithm/algorithm-viz](https://github.com/lec-algorithm/algorithm-viz)
+## 알고리즘 개요
 
-## 언제 쓰나
+- **A\***: 8방향 격자에서 유클리드 이동 비용과 휴리스틱으로 경로를 탐색합니다. 해상도는 지도 한 축의 셀 수이며 기본 비교는 100입니다.
+- **RRT**: 자유 공간에서 무작위 표본을 뽑고 가장 가까운 트리 노드를 정해진 간격만큼 확장합니다.
+- **PRM**: 자유 공간 표본으로 도로망을 만들고, 가까운 이웃을 충돌 검사로 연결한 뒤 Dijkstra로 질의 경로를 찾습니다.
 
-이 저장소는 **새 저장소의 출발점**입니다. 상단의 **Use this template**을 눌러
-자기 계정에 사본을 만들고 거기서 작업하세요.
+모든 알고리즘은 같은 지도·출발점·목적지에서 실행되고, 직사각형 장애물에 대한 공통 충돌 모델을 사용합니다. 주요 기본 비교 설정은 A* 해상도 100, RRT step size 50 / 최대 20,000회, PRM N=1,000 / k=30입니다.
 
-- **과제**를 낼 때
-- **개인프로젝트**를 시작할 때 (수업계획서상 GitHub 저장소 제출이 필수입니다)
-- 알고리즘 코드를 돌려 볼 환경이 필요할 때
+## 실행 및 테스트
 
-수업에서 다루는 예제 코드는 여기가 아니라 `algorithm-code`에 있습니다.
-그쪽은 매주 새 주제가 추가되므로, 복사하지 말고 저장소에서 바로 Codespace를
-만들거나 클론해서 `git pull`로 받으세요.
-
-## 준비물
-
-**GitHub 계정 하나면 됩니다.** 로컬에서 돌리려면 Git과 Docker가 필요합니다.
-컴파일러와 Python은 컨테이너 이미지 안에 들어 있어 따로 설치하지 않습니다.
-
-## 시작하기 (권장): Codespaces
-
-1. 이 저장소 상단의 **Use this template** → **Create a new repository**
-2. 저장소 이름을 정합니다 (예: `algorithms-hw1`, `my-algorithm-project`)
-3. 만들어진 **내 저장소**에서 **Code** → **Codespaces** 탭
-4. **Create codespace on main**
-
-잠시 기다리면 브라우저에 VS Code가 뜹니다. **그 터미널이 곧 컨테이너 안**이므로
-바로 아래 [돌려보기](#돌려보기)로 넘어가면 됩니다.
-
-## 로컬에서 하기
-
-위와 같이 **내 저장소를 먼저 만든 뒤** 그것을 클론합니다.
+Codespaces에서는 저장소를 열고 터미널에서 실행합니다. 로컬에서는 Git과 Docker가 필요합니다.
 
 ```sh
-git clone https://github.com/<본인 계정>/<내 저장소>.git
-cd <내 저장소>
 docker compose up -d
 docker compose exec lab bash
-```
-
-처음 한 번은 이미지를 받느라 몇 분 걸립니다. 이후에는 몇 초면 뜹니다.
-**이후 모든 `docker compose` 명령은 이 폴더에서 칩니다.**
-
-VS Code를 쓴다면 Dev Containers 확장의 **Reopen in Container**를 골라도
-됩니다. Codespaces와 같은 설정을 씁니다.
-
-## 돌려보기
-
-컨테이너 안에서 `make` 한 단어면 됩니다.
-
-- 실행
-
-```sh
-make run
-```
-
-- 결과
-
-```console
-sorted: 1 2 3 4 5 6 7 8 9 10
-sorted: 1 2 3 4 5 6 7 8 9 10
-```
-
-C와 Python 두 구현이 같은 결과를 냅니다.
-
-## 테스트
-
-- 실행
-
-```sh
 make test
 ```
 
-- 결과
+벤치마크 실행 파일은 `make src/benchmark.out`로 빌드합니다. 이미 저장된 실험을 다시 실행할 필요 없이 아래 분석·웹사이트 생성 명령으로 결과를 확인할 수 있습니다.
 
-```console
-ok    섞인 배열
-ok    이미 정렬된 배열
-ok    역순 배열
-ok    중복이 있는 배열
-ok    원소 하나
-ok    빈 배열
+## 실험 데이터와 재현
 
-6 checks, 0 failures
-...
-Ran 7 tests in 0.001s
+전체 평가 데이터는 `benchmark-results/full-recommended-20261130-0502/`에 있습니다. 총 8,640회(360개 지도 × 지도당 24회)를 실행했으며, 이 프로젝트의 웹사이트 생성은 기존 CSV/JSON을 사용하고 전체 벤치마크를 재실행하지 않습니다.
 
-OK
-```
-
-테스트가 하나라도 실패하면 `make`가 0이 아닌 코드로 끝납니다. 과제를 내기
-전에 이 명령이 통과하는지 확인하세요.
-
-| 명령 | 하는 일 |
-| --- | --- |
-| `make run` | 예제 실행 (C · Python) |
-| `make test` | 유닛 테스트 (C · Python) |
-| `make run-c` · `make run-py` | 한쪽만 실행 |
-| `make test-c` · `make test-py` | 한쪽만 테스트 |
-| `make debug` | 디버그 심볼을 넣어 빌드 |
-| `make clean` | 빌드 산출물 정리 |
-
-## VS Code에서 실행·디버그
-
-Codespaces나 Dev Containers로 열었다면 편집기에서 바로 됩니다.
-
-| 하고 싶은 것 | 방법 |
-| --- | --- |
-| 파일 하나 실행 | 편집기 오른쪽 위 **▶ 버튼** (Code Runner) |
-| 전체 실행 | `Cmd/Ctrl + Shift + B` (기본 빌드 작업이 `make run`) |
-| 테스트 | 명령 팔레트 → **Tasks: Run Test Task** |
-| C 디버그 | `F5` → **C 디버그 (현재 파일)** |
-| Python 디버그 | `F5` → **Python 디버그 (현재 파일)** |
-
-`F5`를 누르면 빌드가 먼저 돌아 심볼이 있는 바이너리를 만들고 디버거가
-붙습니다. 중단점을 걸고 변수를 들여다볼 수 있습니다.
-
-### 파일 하나만 실행·디버그하기
-
-**C 디버그 (현재 파일)**은 열려 있는 `.c` 파일을 그대로 디버깅합니다. 폴더가
-늘어나도 구성을 새로 만들 필요가 없습니다.
-
-같은 폴더의 `.c`를 함께 링크하므로, 구현이 옆 파일에 있어도 됩니다. 대신
-**한 폴더에 `main`은 하나만** 두세요.
-
-터미널에서 직접 부를 수도 있습니다.
+분석 그래프를 다시 만들려면 선택 의존성을 설치하고 실행합니다.
 
 ```sh
-make src/main.debug.out && ./src/main.debug.out
+python3 -m pip install -r requirements-analysis.txt
+python3 scripts/plot_results.py
 ```
 
-### ▶ 버튼에 대해
-
-편집기 오른쪽 위의 ▶ 버튼은 **Code Runner** 확장이 제공합니다. C든 Python이든
-열려 있는 파일을 그대로 실행합니다.
-
-두 확장이 각각 ▶ 버튼을 내놓으면 헷갈리므로, C/C++ 확장 쪽은 꺼 두었습니다
-(`C_Cpp.debugShortcut`). 그쪽 버튼은 **파일 하나만** 컴파일해서 이런 오류를
-냅니다.
-
-```console
-undefined reference to `bubbleSort'
-collect2: error: ld returned 1 exit status
-```
-
-Code Runner도 기본 설정 그대로면 같은 문제가 나고, Python은 이미지에 없는
-`python`을 찾습니다. 그래서 `.vscode/settings.json`에서 두 가지를 고쳐
-두었습니다.
-
-- C는 `Makefile`의 `%.out` 규칙을 거쳐 **같은 폴더의 `.c`를 함께** 빌드합니다
-- Python은 `python3`로 실행합니다
-- 출력 패널이 아니라 **터미널**에서 돌립니다. 그래야 `scanf`나 `input()`이 멈추지 않습니다
-
-## 저장소 구조
-
-```plaintext
-algorithm-env/
-├── .devcontainer/devcontainer.json  # Codespaces · Dev Containers 설정
-├── compose.yml                      # 실습 컨테이너 (서비스 이름: lab)
-├── Dockerfile                       # gcc · gdb · make · python3 · git
-├── .vscode/                         # 빌드·디버그 설정 (F5, Cmd+Shift+B)
-├── Makefile                         # run · test · debug · clean
-├── src/
-│   ├── sort.h · sort.c              # C 구현
-│   ├── main.c                       # C 실행 예제
-│   ├── sort.py                      # Python 구현
-│   └── main.py                      # Python 실행 예제
-└── tests/
-    ├── test_sort.c                  # C 유닛 테스트 (표준 C만 사용)
-    └── test_sort.py                 # Python 유닛 테스트 (unittest)
-```
-
-## 규약
-
-- **실행 파일은 `*.out`으로 만듭니다.** `.gitignore`가 `*.out`만 걸러내므로,
-  컨테이너에서 컴파일한 Linux 바이너리가 커밋에 섞이지 않습니다.
-- **외부 라이브러리를 쓰지 않습니다.** C는 표준 라이브러리만, Python은 표준
-  모듈만 씁니다. C 테스트도 프레임워크 없이 `assert` 수준으로 직접 씁니다.
-- **C와 Python은 같은 알고리즘을 같은 이름의 함수로 구현합니다.** 언어 차이가
-  알고리즘 차이로 보이지 않게 합니다.
-- 파일명은 각 언어의 관례를 따릅니다. C는 camelCase(`bubbleSort`), Python은
-  snake_case(`bubble_sort`)입니다.
-
-## 자기 코드로 바꾸기
-
-`src`의 버블 정렬은 환경이 도는지 보여 주는 예제일 뿐입니다. 지우고 자기
-코드를 넣으세요. `tests`도 마찬가지입니다. 뼈대(`Makefile`, `src`, `tests`,
-컨테이너 설정)만 남기면 됩니다.
-
-## 변경 기록
-
-버전과 변경 내역은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
-
-## 정리
+사이트에서 쓰는 압축 JSON과 그래프 사본은 다음 명령으로 생성합니다. A* 해상도 100 및 RRT/PRM의 10개 시드 경로를 원본 실행 JSON에서 읽고, 각 지도는 선택 시에만 브라우저가 가져옵니다.
 
 ```sh
-docker compose down
+python3 scripts/build_site_data.py
 ```
 
-컨테이너를 지워도 코드는 그대로 남습니다.
+튜닝 데이터와 PRM 재사용 보조 실험도 저장소에 포함되어 있습니다. 재사용 실험을 같은 지도·시드 조건으로 반복하려면 별도 출력 디렉터리를 사용합니다.
+
+```sh
+make src/benchmark.out
+python3 scripts/benchmark_prm_reuse.py \
+  --output-dir benchmark-results/prm-reuse-repeat
+python3 scripts/plot_results.py \
+  --reuse-dir benchmark-results/prm-reuse-repeat
+```
+
+전체 벤치마크를 새로 실행하는 명령은 아래와 같습니다. 5초 제한 기준 계산 시간만 최대 약 12시간이므로, 저장된 데이터가 있는 경우 실행하지 마세요.
+
+```sh
+python3 scripts/benchmark.py \
+  --mode full \
+  --output-dir benchmark-results/full-new-run
+```
+
+## 주요 결과
+
+전체 데이터에서 성공 4,602회(53.26%), `no_path` 3,974회, timeout 64회였습니다. A*의 기본 비교는 해상도 100이며, 아래 시간 평균은 성공과 실패를 모두 포함합니다. 경로 길이는 성공한 실행만 집계합니다.
+
+| 알고리즘 | 성공률 | 전체 실행 시간 평균 | 성공 경로 길이 평균 |
+|---|---:|---:|---:|
+| A* (resolution 100) | 86.1% | 180.32 ms | 3,309.66 |
+| RRT | 37.2% | 321.03 ms | 1,962.26 |
+| PRM | 59.2% | 223.96 ms | 3,384.95 |
+
+RRT의 성공 경로 평균은 가장 짧지만 성공률이 낮으므로, 길이만으로 알고리즘 전체의 품질을 순위화할 수 없습니다. A* 해상도 400의 전체 평균 시간은 해상도 50의 약 96배였습니다. 별도 PRM 재사용 실험에서는 매 질의 도로망을 다시 생성할 때 평균 299.77 ms, 재사용 시 생성 비용을 5개 질의에 상각한 평균 63.67 ms(4.71× 차이)를 기록했습니다. 표본과 가설 검정은 [ANALYSIS.md](ANALYSIS.md)에 정리되어 있습니다.
+
+별도 튜닝 표본에서는 RRT 반복 상한 20,000회가 5/9 성공(평균 610.36 ms), 50,000회가 6/9 성공(2,133.96 ms)이었고, PRM N=1,000/k=30은 8/9 성공(222.49 ms)이었습니다. 표본이 작으므로 보편적인 최적 매개변수라는 뜻은 아닙니다.
+
+## 정적 웹사이트
+
+브라우저에서 직접 `docs/index.html`을 열지 말고 로컬 HTTP 서버를 실행합니다.
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
+
+Codespaces에서는 **Ports** 탭에서 8000 포트를 열고 **Open in Browser**를 선택합니다. 로컬에서는 `http://localhost:8000`에 접속합니다. 실행 중지 시 터미널에서 `Ctrl+C`를 누릅니다.
+
+사이트는 지도 유형·밀도·번호와 RRT/PRM 시드를 선택하고, 같은 지도에서 세 경로와 실제 측정 지표를 비교합니다. 재생·일시정지·초기화 및 배속을 지원하고 성공 경로만 저장된 좌표를 따라 움직입니다. 실패는 상태로 표시하며 가짜 경로나 성공 측정값을 만들지 않습니다. 성능 그래프와 PRM 재사용 실험 결과도 포함됩니다.
+
+GitHub Pages로 게시하려면 저장소 **Settings → Pages**에서 배포 원본을 `Deploy from a branch`로 선택하고, 게시 브랜치의 폴더를 `/docs`로 지정합니다. 사이트는 외부 런타임 라이브러리 없이 정적으로 동작합니다. 경로 재생은 저장된 결과의 시각화이며 브라우저에서 알고리즘을 다시 실행하지 않습니다.

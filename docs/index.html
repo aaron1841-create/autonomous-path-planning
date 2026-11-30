@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#07111d">
+    <meta
+      name="description"
+      content="기록된 A*, RRT, PRM 경로 계획 실험 데이터를 같은 지도에서 비교하고 재생합니다."
+    >
+    <title>PathLab | 자율주행 경로 계획 비교</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="PathLab 홈">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>PATH<span class="brand-accent">LAB</span></span>
+      </a>
+      <div class="header-meta">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>RECORDED PLANNER BENCHMARK</span>
+      </div>
+      <a class="header-link" href="#results">실험 결과 <span aria-hidden="true">↘</span></a>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span>SIMULATION / 2D MOTION PLANNING</span></p>
+          <h1>같은 지도, <span>다른 경로.</span></h1>
+          <p class="hero-description">
+            A*, RRT, PRM이 실제로 탐색한 좌표와 측정값을 나란히 비교합니다.
+            저장된 경로를 재생하며 성공률과 계산 비용의 차이를 살펴보세요.
+          </p>
+        </div>
+        <div class="hero-stats" aria-label="실험 규모">
+          <div><strong>8,640</strong><span>RECORDED RUNS</span></div>
+          <div><strong>360</strong><span>MAPS</span></div>
+          <div><strong>3 × 4</strong><span>MAP TYPES / DENSITIES</span></div>
+        </div>
+      </section>
+
+      <section class="workspace" aria-labelledby="workspace-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">01 / ROUTE COMPARISON</p>
+            <h2 id="workspace-title">경로 탐색 시뮬레이션</h2>
+          </div>
+          <p class="heading-note">세 패널은 동일한 지도와 출발·도착점을 사용합니다.</p>
+        </div>
+
+        <div class="control-panel">
+          <div class="selectors">
+            <label>
+              <span>지도 유형</span>
+              <select id="map-kind">
+                <option value="open">개방형</option>
+                <option value="narrow">좁은 통로</option>
+                <option value="maze">미로형</option>
+              </select>
+            </label>
+            <label>
+              <span>장애물 밀도</span>
+              <select id="map-density">
+                <option value="10">10%</option>
+                <option value="20">20%</option>
+                <option value="30">30%</option>
+                <option value="40">40%</option>
+              </select>
+            </label>
+            <label>
+              <span>지도 번호</span>
+              <select id="map-number"></select>
+            </label>
+            <label>
+              <span>난수 시드</span>
+              <select id="run-seed"></select>
+            </label>
+          </div>
+          <div class="playback-controls">
+            <button id="play-button" class="button button-primary" type="button" disabled>
+              <span class="button-icon" aria-hidden="true">▶</span>
+              <span>재생</span>
+            </button>
+            <button id="reset-button" class="button button-quiet" type="button" disabled>
+              <span aria-hidden="true">↺</span> 초기화
+            </button>
+            <label class="speed-control">
+              <span>재생 속도</span>
+              <select id="playback-speed" aria-label="재생 속도">
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="map-meta" class="map-meta" aria-live="polite">
+          <span class="loading-indicator" aria-hidden="true"></span>
+          실제 실험 데이터를 불러오는 중입니다.
+        </div>
+        <div id="site-error" class="site-error" role="alert" hidden></div>
+
+        <div id="comparison-grid" class="comparison-grid" aria-live="polite"></div>
+        <div class="map-legend" aria-label="지도 범례">
+          <span><i class="legend-dot start" aria-hidden="true"></i> 출발</span>
+          <span><i class="legend-dot goal" aria-hidden="true"></i> 도착</span>
+          <span><i class="legend-line astar" aria-hidden="true"></i> A*</span>
+          <span><i class="legend-line rrt" aria-hidden="true"></i> RRT</span>
+          <span><i class="legend-line prm" aria-hidden="true"></i> PRM</span>
+        </div>
+        <p class="simulation-note">
+          재생은 저장된 경로 좌표를 따라가는 시각화이며, 실험 실행 시간이나 차량 동역학을 재현하지 않습니다.
+        </p>
+      </section>
+
+      <section id="reuse" class="reuse-section" aria-labelledby="reuse-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">02 / ROADMAP REUSE</p>
+            <h2 id="reuse-title">PRM 도로망 재사용</h2>
+          </div>
+          <p class="heading-note">같은 지도·시드·질의 조건에서 매번 재생성하는 경우와 비교했습니다.</p>
+        </div>
+        <div class="reuse-layout">
+          <div class="reuse-copy">
+            <p class="reuse-intro">
+              N=1,000, k=30으로 도로망을 만들고, 동일한 시작·도착점 질의를 5회 수행한 보조 실험입니다.
+              재사용 평균은 첫 질의의 생성 비용까지 5회에 나눠 반영합니다.
+            </p>
+            <div class="reuse-metrics" id="reuse-metrics">
+              <div class="metric-card"><span>매 질의 새로 생성</span><strong>—</strong><small>평균 / query</small></div>
+              <div class="metric-card"><span>도로망 재사용</span><strong>—</strong><small>상각 평균 / query</small></div>
+              <div class="metric-card"><span>재사용 이득</span><strong>—</strong><small>동일 조건 비교</small></div>
+            </div>
+            <p id="reuse-sample-note" class="small-note"></p>
+          </div>
+          <figure class="reuse-figure">
+            <img
+              src="assets/figures/09_prm_reuse_vs_rebuild.png"
+              alt="PRM 도로망을 매번 새로 만들 때와 재사용할 때의 질의 시간 비교"
+              loading="lazy"
+            >
+            <figcaption>기록된 PRM 도로망 재사용 실험 · 300 queries · 30 matched map/seed pairs</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="results" class="results-section" aria-labelledby="results-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">03 / BENCHMARK RESULTS</p>
+            <h2 id="results-title">전체 실험 결과</h2>
+          </div>
+          <p class="heading-note">기존 벤치마크 CSV에서 생성한 그래프 · A* 기본 비교는 해상도 100</p>
+        </div>
+        <div class="figure-grid">
+          <figure class="figure-card figure-wide">
+            <img src="assets/figures/01_execution_time_by_algorithm_map.png" alt="알고리즘 및 지도 유형별 실행 시간 비교" loading="lazy">
+            <figcaption>알고리즘·지도 유형별 실행 시간</figcaption>
+          </figure>
+          <figure class="figure-card">
+            <img src="assets/figures/02_success_rate_by_density.png" alt="장애물 밀도별 알고리즘 성공률" loading="lazy">
+            <figcaption>장애물 밀도별 성공률</figcaption>
+          </figure>
+          <figure class="figure-card">
+            <img src="assets/figures/03_successful_path_length.png" alt="성공 경로 길이의 평균과 표준편차" loading="lazy">
+            <figcaption>성공 경로 길이 · 평균과 표준편차</figcaption>
+          </figure>
+          <figure class="figure-card">
+            <img src="assets/figures/04_search_nodes_and_collision_checks.png" alt="탐색 노드 수와 충돌 검사 횟수 비교" loading="lazy">
+            <figcaption>탐색 노드와 충돌 검사</figcaption>
+          </figure>
+          <figure class="figure-card">
+            <img src="assets/figures/05_additional_memory.png" alt="알고리즘별 추가 메모리 비교" loading="lazy">
+            <figcaption>알고리즘 추가 메모리</figcaption>
+          </figure>
+          <figure class="figure-card">
+            <img src="assets/figures/06_astar_resolution_tradeoff.png" alt="A* 격자 해상도에 따른 실행 시간과 경로 길이" loading="lazy">
+            <figcaption>A* 해상도별 시간·경로 길이</figcaption>
+          </figure>
+          <figure class="figure-card">
+            <img src="assets/figures/07_same_map_route_comparison.png" alt="같은 지도에서 비교한 A*, RRT, PRM 실제 경로" loading="lazy">
+            <figcaption>동일 지도에서의 기록 경로</figcaption>
+          </figure>
+          <figure class="figure-card">
+            <img src="assets/figures/08_parameter_selection_comparison.png" alt="기존 매개변수 선정 실험 결과 비교" loading="lazy">
+            <figcaption>기존 매개변수 선정 실험</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="findings-section" aria-labelledby="findings-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">04 / KEY FINDINGS</p>
+            <h2 id="findings-title">측정 결과 요약</h2>
+          </div>
+          <p class="heading-note">전체 실행은 실패를 포함하고, 경로 길이는 성공 실행만 집계합니다.</p>
+        </div>
+        <div class="finding-grid">
+          <article class="finding-card">
+            <span class="finding-index">A*</span>
+            <strong>86.1%</strong>
+            <p>해상도 100에서 가장 높은 전체 성공률을 기록했습니다.</p>
+          </article>
+          <article class="finding-card">
+            <span class="finding-index">PRM</span>
+            <strong>59.2%</strong>
+            <p>전체 실행 평균 시간은 223.96 ms, 성공 경로 평균 길이는 3,384.95입니다.</p>
+          </article>
+          <article class="finding-card">
+            <span class="finding-index">RRT</span>
+            <strong>37.2%</strong>
+            <p>성공한 경로는 평균 1,962.26으로 가장 짧았지만 성공률은 가장 낮았습니다.</p>
+          </article>
+          <article class="finding-card">
+            <span class="finding-index">A* GRID</span>
+            <strong>96×</strong>
+            <p>해상도 400의 전체 평균 실행 시간은 해상도 50 대비 약 96배였습니다.</p>
+          </article>
+        </div>
+        <p class="results-caveat">
+          지표는 서로 다른 지도 유형·밀도 및 성공 부분집합을 포함합니다. 경로 길이만으로 전체 품질을 순위화하지 마세요.
+          표본 정의와 가설 검정은 저장소의 <code>ANALYSIS.md</code>를 참고하세요.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand footer-brand" href="#top">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>PATH<span class="brand-accent">LAB</span></span>
+      </a>
+      <p>저장된 benchmark 결과의 정적 시각화 · 2D point-robot 모델</p>
+      <span class="footer-tag">NO LIVE PLANNER / NO SYNTHETIC RESULTS</span>
+    </footer>
+  </body>
+</html>
