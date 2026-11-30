@@ -25,7 +25,8 @@ typedef enum {
     ALGORITHM_ASTAR,
     ALGORITHM_RRT,
     ALGORITHM_PRM,
-    ALGORITHM_ALL
+    ALGORITHM_ALL,
+    ALGORITHM_PRM_REUSE
 } Algorithm;
 
 typedef struct {
@@ -42,6 +43,7 @@ typedef struct {
     size_t rrt_max_iterations;
     size_t prm_samples;
     size_t prm_neighbors;
+    size_t reuse_queries;
     uint64_t seed;
     double time_limit_ms;
 } Options;
@@ -52,12 +54,17 @@ typedef struct {
     const char *status;
     PerformanceResult performance;
     Path path;
+    size_t query_index;
+    bool has_query_index;
+    bool reused_roadmap;
+    bool query_ran;
+    bool has_execution_time;
     bool path_valid;
 } RunRecord;
 
 static void printUsage(FILE *output, const char *program) {
     fprintf(output,
-            "Usage: %s --map FILE --algorithm astar|rrt|prm|all [options]\n"
+            "Usage: %s --map FILE --algorithm astar|rrt|prm|prm-reuse|all [options]\n"
             "Options:\n"
             "  --map-id ID                 Map identifier (default: map path)\n"
             "  --experiment-id ID          Experiment identifier\n"
@@ -66,6 +73,7 @@ static void printUsage(FILE *output, const char *program) {
             "  --max-iterations N          RRT attempt limit (default: 20000)\n"
             "  --samples N                 PRM sample count (default: 400)\n"
             "  --neighbors K               PRM neighbor count (default: 12)\n"
+            "  --reuse-queries N           PRM roadmap reuse queries (default: 5)\n"
             "  --seed N                    RRT/PRM seed (default: 1)\n"
             "  --time-limit-ms N           Limit in (0, 5000] (default: 5000)\n"
             "  --csv FILE                  Append CSV row(s) (default: results.csv)\n"
@@ -123,6 +131,7 @@ static bool parseOptions(int argc, char **argv, Options *options) {
         .rrt_max_iterations = 20000,
         .prm_samples = 400,
         .prm_neighbors = 12,
+        .reuse_queries = 5,
         .seed = 1,
         .time_limit_ms = 5000.0,
     };
@@ -155,6 +164,7 @@ static bool parseOptions(int argc, char **argv, Options *options) {
             else if (strcmp(value, "rrt") == 0) options->algorithm = ALGORITHM_RRT;
             else if (strcmp(value, "prm") == 0) options->algorithm = ALGORITHM_PRM;
             else if (strcmp(value, "all") == 0) options->algorithm = ALGORITHM_ALL;
+            else if (strcmp(value, "prm-reuse") == 0) options->algorithm = ALGORITHM_PRM_REUSE;
             else return false;
         } else if (strcmp(argv[i], "--resolution") == 0) {
             if (!assignValue(argc, argv, &i, &value) ||
@@ -172,6 +182,10 @@ static bool parseOptions(int argc, char **argv, Options *options) {
             if (!assignValue(argc, argv, &i, &value) ||
                 !parseUnsigned(value, &integer) || integer > SIZE_MAX) return false;
             options->prm_neighbors = (size_t)integer;
+        } else if (strcmp(argv[i], "--reuse-queries") == 0) {
+            if (!assignValue(argc, argv, &i, &value) ||
+                !parseUnsigned(value, &integer) || integer > SIZE_MAX) return false;
+            options->reuse_queries = (size_t)integer;
         } else if (strcmp(argv[i], "--seed") == 0) {
             if (!assignValue(argc, argv, &i, &value) ||
                 !parseUnsigned(value, &options->seed)) return false;
@@ -191,7 +205,9 @@ static bool parseOptions(int argc, char **argv, Options *options) {
            options->resolution > 0 && options->rrt_step_size > 0.0 &&
            options->rrt_max_iterations > 0 && options->prm_samples > 0 &&
            options->prm_neighbors > 0 &&
-           options->prm_neighbors <= options->prm_samples;
+           options->prm_neighbors <= options->prm_samples &&
+           options->reuse_queries > 0 &&
+           options->reuse_queries <= 10000;
 }
 
 static bool pointInBoundsIndependently(const Map *map, Point2D point) {
@@ -309,7 +325,8 @@ static bool writeCsv(const Options *options, const Map *map,
         valid = fputs(
             "experiment_id,map_id,map_file,map_kind,target_density_percent,"
             "actual_density_percent,width,height,start_x,start_y,goal_x,goal_y,"
-            "algorithm,parameters,resolution,random_seed,status,execution_time_ms,"
+            "algorithm,parameters,resolution,random_seed,query_index,"
+            "roadmap_reused,status,execution_time_ms,"
             "roadmap_build_ms,query_ms,path_length,explored_nodes,roadmap_nodes,"
             "query_nodes,collision_checks,additional_memory_bytes,"
             "roadmap_memory_bytes,query_memory_bytes,path_validation,json_file,"
@@ -345,12 +362,29 @@ static bool writeCsv(const Options *options, const Map *map,
         }
         if (strcmp(run->name, "astar") == 0) fputc(',', file);
         else fprintf(file, "%" PRIu64 ",", options->seed);
-        csvString(file, run->status);
-        const bool is_prm = strcmp(run->name, "prm") == 0;
-        fprintf(file, ",%.10g,", run->performance.elapsed_ms);
-        if (is_prm) fprintf(file, "%.10g", run->performance.roadmap_build_ms);
+        if (run->has_query_index) fprintf(file, "%zu", run->query_index);
         fputc(',', file);
-        if (is_prm) fprintf(file, "%.10g", run->performance.query_ms);
+        if (run->has_query_index) {
+            fputs(run->reused_roadmap ? "reused" : "first", file);
+        }
+        fputc(',', file);
+        csvString(file, run->status);
+        const bool is_prm = strcmp(run->name, "prm") == 0 ||
+                            strcmp(run->name, "prm_reuse") == 0;
+        if (run->has_execution_time) {
+            fprintf(file, ",%.10g", run->performance.elapsed_ms);
+        }
+        fputc(',', file);
+        if (is_prm &&
+            (strcmp(run->name, "prm") == 0 ||
+             (run->has_query_index && run->query_index == 0))) {
+            fprintf(file, "%.10g", run->performance.roadmap_build_ms);
+        }
+        fputc(',', file);
+        if (is_prm &&
+            (strcmp(run->name, "prm") == 0 || run->query_ran)) {
+            fprintf(file, "%.10g", run->performance.query_ms);
+        }
         fputc(',', file);
         if (strcmp(run->status, "success") == 0 && run->path_valid) {
             fprintf(file, "%.10g", run->performance.path_length);
@@ -358,16 +392,19 @@ static bool writeCsv(const Options *options, const Map *map,
         fprintf(file, ",%" PRIu64 ",", run->performance.explored_nodes);
         if (is_prm) fprintf(file, "%" PRIu64, run->performance.roadmap_nodes);
         fputc(',', file);
-        if (is_prm) fprintf(file, "%" PRIu64, run->performance.query_nodes);
+        if (is_prm &&
+            (strcmp(run->name, "prm") == 0 || run->query_ran)) {
+            fprintf(file, "%" PRIu64, run->performance.query_nodes);
+        }
         fprintf(file, ",%" PRIu64 ",%zu,", run->performance.collision_checks,
                 run->performance.additional_memory_bytes);
-        if (is_prm) {
-            fprintf(file, "%zu,%zu,",
-                    run->performance.roadmap_memory_bytes,
-                    run->performance.query_memory_bytes);
-        } else {
-            fputs(",,", file);
+        if (is_prm) fprintf(file, "%zu", run->performance.roadmap_memory_bytes);
+        fputc(',', file);
+        if (is_prm &&
+            (strcmp(run->name, "prm") == 0 || run->query_ran)) {
+            fprintf(file, "%zu", run->performance.query_memory_bytes);
         }
+        fputc(',', file);
         csvString(file, run->status[0] == 's'
                             ? (run->path_valid ? "valid" : "invalid")
                             : "not_applicable");
@@ -448,20 +485,43 @@ static bool writeJson(const Options *options, const Map *map,
         fputs(", \"random_seed\": ", file);
         if (strcmp(run->name, "astar") == 0) fputs("null", file);
         else fprintf(file, "%" PRIu64, options->seed);
+        fputs(", \"query_index\": ", file);
+        if (run->has_query_index) fprintf(file, "%zu", run->query_index);
+        else fputs("null", file);
+        fputs(", \"roadmap_reused\": ", file);
+        if (run->has_query_index) {
+            fputs(run->reused_roadmap ? "true" : "false", file);
+        } else {
+            fputs("null", file);
+        }
         fputs(", \"status\": ", file);
         writeJsonString(file, run->status);
-        const bool is_prm = strcmp(run->name, "prm") == 0;
+        const bool is_prm = strcmp(run->name, "prm") == 0 ||
+                            strcmp(run->name, "prm_reuse") == 0;
         fprintf(file,
-                ", \"path_valid\": %s, \"execution_time_ms\": %.10g, "
-                "\"roadmap_build_ms\": ",
-                run->path_valid ? "true" : "false",
-                run->performance.elapsed_ms);
-        if (is_prm) fprintf(file, "%.10g", run->performance.roadmap_build_ms);
-        else fputs("null", file);
+                ", \"path_valid\": %s, \"execution_time_ms\": ",
+                run->path_valid ? "true" : "false");
+        if (run->has_execution_time) {
+            fprintf(file, "%.10g", run->performance.elapsed_ms);
+        } else {
+            fputs("null", file);
+        }
+        fputs(", \"roadmap_build_ms\": ", file);
+        if (is_prm &&
+            (strcmp(run->name, "prm") == 0 ||
+             (run->has_query_index && run->query_index == 0))) {
+            fprintf(file, "%.10g", run->performance.roadmap_build_ms);
+        } else {
+            fputs("null", file);
+        }
         fputs(", \"query_ms\": ", file);
-        if (is_prm) fprintf(file, "%.10g", run->performance.query_ms);
-        else fputs("null", file);
-        fputs(", \"path_length\": ", file);
+        if (is_prm && (strcmp(run->name, "prm") == 0 || run->query_ran)) {
+            fprintf(file, "%.10g", run->performance.query_ms);
+        } else {
+            fputs("null", file);
+        }
+        fputs(
+            ", \"path_length\": ", file);
         if (strcmp(run->status, "success") == 0 && run->path_valid) {
             fprintf(file, "%.10g", run->performance.path_length);
         } else {
@@ -480,7 +540,10 @@ static bool writeJson(const Options *options, const Map *map,
         if (is_prm) fprintf(file, "%" PRIu64, run->performance.roadmap_nodes);
         else fputs("null", file);
         fputs(", \"query_nodes\": ", file);
-        if (is_prm) fprintf(file, "%" PRIu64, run->performance.query_nodes);
+        if (is_prm &&
+            (strcmp(run->name, "prm") == 0 || run->query_ran)) {
+            fprintf(file, "%" PRIu64, run->performance.query_nodes);
+        }
         else fputs("null", file);
         fprintf(file, ", \"collision_checks\": %" PRIu64
                       ", \"additional_memory_bytes\": %zu"
@@ -490,7 +553,10 @@ static bool writeJson(const Options *options, const Map *map,
         if (is_prm) fprintf(file, "%zu", run->performance.roadmap_memory_bytes);
         else fputs("null", file);
         fputs(", \"query_memory_bytes\": ", file);
-        if (is_prm) fprintf(file, "%zu", run->performance.query_memory_bytes);
+        if (is_prm &&
+            (strcmp(run->name, "prm") == 0 || run->query_ran)) {
+            fprintf(file, "%zu", run->performance.query_memory_bytes);
+        }
         else fputs("null", file);
         fprintf(file, "}%s\n", i + 1 == run_count ? "" : ",");
     }
@@ -501,6 +567,7 @@ static bool writeJson(const Options *options, const Map *map,
 
 static void runAlgorithm(const Options *options, const Map *map,
                          const char *algorithm, RunRecord *run) {
+    run->has_execution_time = true;
     run->name = algorithm;
     char parameters[192];
     if (strcmp(algorithm, "astar") == 0) {
@@ -528,6 +595,7 @@ static void runAlgorithm(const Options *options, const Map *map,
             options->seed, options->time_limit_ms,
             &run->path, &run->performance);
         run->status = statusName(algorithm, status);
+        run->query_ran = run->performance.query_ms > 0.0;
     }
     run->parameters = strdup(parameters);
     if (run->parameters == NULL) {
@@ -546,6 +614,95 @@ static void runAlgorithm(const Options *options, const Map *map,
     }
 }
 
+static uint64_t addCounter(uint64_t left, uint64_t right) {
+    return UINT64_MAX - left < right ? UINT64_MAX : left + right;
+}
+
+static void runPrmReuse(const Options *options, const Map *map,
+                        RunRecord *runs) {
+    char parameters[192];
+    (void)snprintf(parameters, sizeof(parameters),
+                   "samples=%zu;neighbors=%zu;reuse_queries=%zu",
+                   options->prm_samples, options->prm_neighbors,
+                   options->reuse_queries);
+
+    Roadmap *roadmap = NULL;
+    PerformanceResult build_result = {0};
+    const PrmStatus build_status = prmRoadmapBuild(
+        map, options->prm_samples, options->prm_neighbors, options->seed,
+        options->time_limit_ms, &roadmap, &build_result);
+
+    for (size_t i = 0; i < options->reuse_queries; i++) {
+        RunRecord *run = &runs[i];
+        run->name = "prm_reuse";
+        run->parameters = strdup(parameters);
+        run->has_query_index = true;
+        run->query_index = i;
+        run->reused_roadmap = i > 0;
+        run->performance.roadmap_build_ms =
+            i == 0 ? build_result.roadmap_build_ms : 0.0;
+        run->performance.roadmap_nodes = build_result.roadmap_nodes;
+        run->performance.roadmap_memory_bytes =
+            build_result.roadmap_memory_bytes;
+        run->performance.additional_memory_bytes =
+            build_result.additional_memory_bytes;
+
+        if (run->parameters == NULL) {
+            run->status = "execution_error";
+            continue;
+        }
+        if (build_status != PRM_SUCCESS) {
+            run->status = statusName("prm", build_status);
+            if (i == 0) {
+                run->has_execution_time = true;
+                run->performance.elapsed_ms = build_result.elapsed_ms;
+                run->performance.collision_checks =
+                    build_result.collision_checks;
+            }
+            continue;
+        }
+
+        PerformanceResult query_result = {0};
+        const PrmStatus query_status = prmRoadmapQuery(
+            roadmap, map->start, map->goal, options->time_limit_ms,
+            &run->path, &query_result);
+        run->status = statusName("prm", query_status);
+        run->query_ran = true;
+        run->has_execution_time = true;
+        run->performance = query_result;
+        run->performance.roadmap_build_ms =
+            i == 0 ? build_result.roadmap_build_ms : 0.0;
+        run->performance.roadmap_nodes = build_result.roadmap_nodes;
+        run->performance.roadmap_memory_bytes =
+            build_result.roadmap_memory_bytes;
+        if (i == 0) {
+            run->performance.elapsed_ms += build_result.elapsed_ms;
+            run->performance.collision_checks = addCounter(
+                run->performance.collision_checks,
+                build_result.collision_checks);
+            run->performance.explored_nodes = addCounter(
+                run->performance.explored_nodes,
+                build_result.roadmap_nodes);
+        }
+        if (run->performance.additional_memory_bytes <
+            build_result.additional_memory_bytes) {
+            run->performance.additional_memory_bytes =
+                build_result.additional_memory_bytes;
+        }
+        if (strcmp(run->status, "success") == 0) {
+            double checked_length = 0.0;
+            run->path_valid =
+                validatePathIndependently(map, &run->path, &checked_length);
+            if (!run->path_valid) {
+                run->status = "invalid_path";
+            } else {
+                run->performance.path_length = checked_length;
+            }
+        }
+    }
+    prmRoadmapFree(&roadmap);
+}
+
 int main(int argc, char **argv) {
     Options options;
     if (!parseOptions(argc, argv, &options)) {
@@ -559,18 +716,42 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    const char *names[] = {"astar", "rrt", "prm"};
-    RunRecord runs[3] = {0};
+    const size_t capacity = options.algorithm == ALGORITHM_ALL
+                                ? 3
+                                : options.algorithm == ALGORITHM_PRM_REUSE
+                                      ? options.reuse_queries
+                                      : 1;
+    RunRecord *runs = calloc(capacity, sizeof(*runs));
+    if (runs == NULL) {
+        freeMap(&map);
+        fprintf(stderr, "Unable to allocate result records\n");
+        return EXIT_FAILURE;
+    }
     size_t run_count = 0;
-    for (size_t i = 0; i < 3; i++) {
-        if (options.algorithm != ALGORITHM_ALL &&
-            (int)options.algorithm != (int)i) {
-            continue;
+    if (options.algorithm == ALGORITHM_PRM_REUSE) {
+        run_count = options.reuse_queries;
+        runPrmReuse(&options, &map, runs);
+    } else {
+        const char *names[] = {"astar", "rrt", "prm"};
+        for (size_t i = 0; i < 3; i++) {
+            if (options.algorithm != ALGORITHM_ALL &&
+                (int)options.algorithm != (int)i) {
+                continue;
+            }
+            runAlgorithm(&options, &map, names[i], &runs[run_count]);
+            run_count++;
         }
-        runAlgorithm(&options, &map, names[i], &runs[run_count]);
-        printf("%s: %s (%.3f ms)\n", names[i], runs[run_count].status,
-               runs[run_count].performance.elapsed_ms);
-        run_count++;
+    }
+    for (size_t i = 0; i < run_count; i++) {
+        printf("%s%s: %s (%.3f ms)\n",
+               runs[i].name, runs[i].has_query_index ? " query" : "",
+               runs[i].status,
+               runs[i].performance.elapsed_ms);
+        if (runs[i].has_query_index) {
+            printf("  query_index=%zu roadmap=%s\n",
+                   runs[i].query_index,
+                   runs[i].reused_roadmap ? "reused" : "built");
+        }
     }
 
     bool valid = writeCsv(&options, &map, runs, run_count);
@@ -583,6 +764,7 @@ int main(int argc, char **argv) {
         free((void *)runs[i].parameters);
         freePath(&runs[i].path);
     }
+    free(runs);
     freeMap(&map);
     return valid ? EXIT_SUCCESS : EXIT_FAILURE;
 }
