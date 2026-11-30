@@ -42,6 +42,8 @@ typedef struct {
     double roadmap_build_ms;
     double query_ms;
     uint64_t explored_nodes;
+    uint64_t roadmap_nodes;
+    uint64_t query_nodes;
     uint64_t collision_checks;
     size_t additional_memory_bytes;
     size_t roadmap_memory_bytes;
