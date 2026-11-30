@@ -10,6 +10,7 @@
 
 CC ?= gcc
 CFLAGS ?= -std=c17 -Wall -Wextra -O2
+LDLIBS ?= -lm
 # 디버그 빌드: 최적화를 끄고 심볼을 남긴다 (VS Code의 F5가 이 결과물을 쓴다).
 # `-I`는 아래 패턴 규칙이 대상 파일의 폴더로 붙인다. 여기서 고정하지 않는다.
 DEBUGFLAGS ?= -std=c17 -Wall -Wextra -g -O0
@@ -28,8 +29,9 @@ run-py:
 
 test: test-c test-py
 
-test-c: tests/test_sort.out
+test-c: tests/test_sort.out tests/test_planner_common.out
 	@./tests/test_sort.out
+	@./tests/test_planner_common.out
 
 test-py:
 	@python3 -m unittest discover -s tests -v
@@ -50,6 +52,9 @@ debug: src/main.debug.out
 tests/test_sort.out: tests/test_sort.c src/sort.c src/sort.h
 	$(CC) $(CFLAGS) -Isrc -o $@ tests/test_sort.c src/sort.c
 
+tests/test_planner_common.out: tests/test_planner_common.c src/planner_common.c src/planner_common.h
+	$(CC) $(CFLAGS) -Isrc -o $@ tests/test_planner_common.c src/planner_common.c $(LDLIBS)
+
 clean:
 	rm -f src/*.out tests/*.out
-	rm -rf src/__pycache__ tests/__pycache__
+	rm -rf src/__pycache__ tests/__pycache__ scripts/__pycache__
