@@ -29,9 +29,10 @@ run-py:
 
 test: test-c test-py
 
-test-c: tests/test_sort.out tests/test_planner_common.out
+test-c: tests/test_sort.out tests/test_planner_common.out tests/test_astar.out
 	@./tests/test_sort.out
 	@./tests/test_planner_common.out
+	@./tests/test_astar.out
 
 test-py:
 	@python3 -m unittest discover -s tests -v
@@ -54,6 +55,9 @@ tests/test_sort.out: tests/test_sort.c src/sort.c src/sort.h
 
 tests/test_planner_common.out: tests/test_planner_common.c src/planner_common.c src/planner_common.h
 	$(CC) $(CFLAGS) -Isrc -o $@ tests/test_planner_common.c src/planner_common.c $(LDLIBS)
+
+tests/test_astar.out: tests/test_astar.c src/astar.c src/astar.h src/planner_common.c src/planner_common.h
+	$(CC) $(CFLAGS) -Isrc -o $@ tests/test_astar.c src/astar.c src/planner_common.c $(LDLIBS)
 
 clean:
 	rm -f src/*.out tests/*.out
