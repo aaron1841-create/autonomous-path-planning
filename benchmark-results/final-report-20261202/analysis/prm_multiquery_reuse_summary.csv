@@ -1,0 +1,5 @@
+map_kind,paired_queries,timed_pair_count,rebuild_statuses,reuse_statuses,rebuild_per_query_mean_ms,reuse_build_amortized_per_query_mean_ms,speedup,runtime_reduction_percent,reuse_cold_build_plus_query_mean_ms,reuse_warm_query_mean_ms
+all,1500,1500,"{""no_path"": 178, ""success"": 1322}","{""no_path"": 178, ""success"": 1322}",209.370947774,43.046787562,4.86379959183817,79.4399423512828,211.93466646000002,0.8248178374999999
+maze,500,500,"{""no_path"": 104, ""success"": 396}","{""no_path"": 104, ""success"": 396}",161.758618432,33.0432058,4.895366975319325,79.57252224314053,162.73830134,0.6194319149999999
+narrow,500,500,"{""no_path"": 37, ""success"": 463}","{""no_path"": 37, ""success"": 463}",222.53740166400001,45.842083288000005,4.854434739929308,79.40027925857827,226.10491963,0.7763742025
+open,500,500,"{""no_path"": 37, ""success"": 463}","{""no_path"": 37, ""success"": 463}",243.816823226,50.255073598,4.851586233388844,79.38818456697825,246.96077841,1.078647395

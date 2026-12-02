@@ -1,0 +1,214 @@
+{
+  "astar_resolution_scaling": [
+    {
+      "expanded_nodes_mean": 558.0083333333333,
+      "expanded_nodes_ratio_vs_lowest": 1.0,
+      "grid_node_ratio_vs_lowest": 1.0,
+      "grid_nodes": 2500,
+      "observed_runtime_ms_mean": 26.07216161111111,
+      "resolution": 50,
+      "runs": 360,
+      "runtime_ratio_vs_lowest": 1.0,
+      "timeout_count": 0
+    },
+    {
+      "expanded_nodes_mean": 3644.5305555555556,
+      "expanded_nodes_ratio_vs_lowest": 6.531319225618892,
+      "grid_node_ratio_vs_lowest": 4.0,
+      "grid_nodes": 10000,
+      "observed_runtime_ms_mean": 180.32027493888887,
+      "resolution": 100,
+      "runs": 360,
+      "runtime_ratio_vs_lowest": 6.916199647291317,
+      "timeout_count": 0
+    },
+    {
+      "expanded_nodes_mean": 13671.15,
+      "expanded_nodes_ratio_vs_lowest": 24.49990292857036,
+      "grid_node_ratio_vs_lowest": 16.0,
+      "grid_nodes": 40000,
+      "observed_runtime_ms_mean": 698.2786039166666,
+      "resolution": 200,
+      "runs": 360,
+      "runtime_ratio_vs_lowest": 26.782535883755912,
+      "timeout_count": 0
+    },
+    {
+      "expanded_nodes_mean": 50443.291666666664,
+      "expanded_nodes_ratio_vs_lowest": 90.3988142351518,
+      "grid_node_ratio_vs_lowest": 64.0,
+      "grid_nodes": 160000,
+      "observed_runtime_ms_mean": 2507.5314681472223,
+      "resolution": 400,
+      "runs": 360,
+      "runtime_ratio_vs_lowest": 96.17658503154544,
+      "timeout_count": 64
+    }
+  ],
+  "baseline_dir": "/work/benchmark-results/full-recommended-20261130-0502",
+  "baseline_map_count": 360,
+  "baseline_rows": 8640,
+  "common_success_map_count": 152,
+  "common_success_path_summary": [
+    {
+      "algorithm": "astar",
+      "common_map_count": 152,
+      "mean_of_map_means": 1500.3734376065788,
+      "pooled_successful_run_mean": 1500.3734376065788,
+      "pooled_successful_run_stddev": 1127.8311395663072,
+      "sample_stddev_across_map_means": 1127.8311395663072,
+      "successful_run_count_on_common_maps": 152
+    },
+    {
+      "algorithm": "rrt",
+      "common_map_count": 152,
+      "mean_of_map_means": 2284.4865944631547,
+      "pooled_successful_run_mean": 1962.3303631251124,
+      "pooled_successful_run_stddev": 646.2536344106492,
+      "sample_stddev_across_map_means": 1314.211304996104,
+      "successful_run_count_on_common_maps": 1334
+    },
+    {
+      "algorithm": "prm",
+      "common_map_count": 152,
+      "mean_of_map_means": 1762.9853429432505,
+      "pooled_successful_run_mean": 1743.4844376618796,
+      "pooled_successful_run_stddev": 1228.0579320529737,
+      "sample_stddev_across_map_means": 1154.4244160625128,
+      "successful_run_count_on_common_maps": 1330
+    }
+  ],
+  "figures": [
+    "01_astar_resolution_runtime.png",
+    "02_astar_theory_vs_measured_scaling.png",
+    "02_runtime_vs_collision_calls.png",
+    "03_common_success_path_lengths.png",
+    "04_geometry_and_failure_categories.png",
+    "06_prm_multiquery_reuse.png"
+  ],
+  "format_version": 1,
+  "generated_utc": "2026-12-02T02:11:50.646210+00:00",
+  "geometry_path_existence_by_map": {
+    "False": 50,
+    "True": 310
+  },
+  "limitations": [
+    "Collision_checks counts calls, not individual rectangle tests.",
+    "The collision_calls times rectangle_count field is an upper-bound proxy.",
+    "A correlation between workload counters and time is descriptive, not causal.",
+    "The connectivity oracle models a static point robot and closed rectangles."
+  ],
+  "prm_multiquery_reuse": {
+    "available": true,
+    "by_map_kind": {
+      "maze": {
+        "paired_queries": 500,
+        "rebuild_per_query_mean_ms": 161.758618432,
+        "rebuild_statuses": {
+          "no_path": 104,
+          "success": 396
+        },
+        "reuse_build_amortized_per_query_mean_ms": 33.0432058,
+        "reuse_cold_build_plus_query_mean_ms": 162.73830134,
+        "reuse_statuses": {
+          "no_path": 104,
+          "success": 396
+        },
+        "reuse_warm_query_mean_ms": 0.6194319149999999,
+        "runtime_reduction_percent": 79.57252224314053,
+        "speedup": 4.895366975319325,
+        "timed_pair_count": 500
+      },
+      "narrow": {
+        "paired_queries": 500,
+        "rebuild_per_query_mean_ms": 222.53740166400001,
+        "rebuild_statuses": {
+          "no_path": 37,
+          "success": 463
+        },
+        "reuse_build_amortized_per_query_mean_ms": 45.842083288000005,
+        "reuse_cold_build_plus_query_mean_ms": 226.10491963,
+        "reuse_statuses": {
+          "no_path": 37,
+          "success": 463
+        },
+        "reuse_warm_query_mean_ms": 0.7763742025,
+        "runtime_reduction_percent": 79.40027925857827,
+        "speedup": 4.854434739929308,
+        "timed_pair_count": 500
+      },
+      "open": {
+        "paired_queries": 500,
+        "rebuild_per_query_mean_ms": 243.816823226,
+        "rebuild_statuses": {
+          "no_path": 37,
+          "success": 463
+        },
+        "reuse_build_amortized_per_query_mean_ms": 50.255073598,
+        "reuse_cold_build_plus_query_mean_ms": 246.96077841,
+        "reuse_statuses": {
+          "no_path": 37,
+          "success": 463
+        },
+        "reuse_warm_query_mean_ms": 1.078647395,
+        "runtime_reduction_percent": 79.38818456697825,
+        "speedup": 4.851586233388844,
+        "timed_pair_count": 500
+      }
+    },
+    "paired_queries": 1500,
+    "rebuild_per_query_mean_ms": 209.370947774,
+    "rebuild_statuses": {
+      "no_path": 178,
+      "success": 1322
+    },
+    "reuse_build_amortized_per_query_mean_ms": 43.046787562,
+    "reuse_cold_build_plus_query_mean_ms": 211.93466646000002,
+    "reuse_statuses": {
+      "no_path": 178,
+      "success": 1322
+    },
+    "reuse_warm_query_mean_ms": 0.8248178374999999,
+    "runtime_reduction_percent": 79.4399423512828,
+    "speedup": 4.86379959183817,
+    "timed_pair_count": 1500
+  },
+  "prm_query_pairs_geometry_verified": 150,
+  "run_outcome_categories": {
+    "astar_resolution_graph_exhausted": 57,
+    "confirmed_geometric_path_absence": 1187,
+    "prm_sampled_roadmap_exhausted": 969,
+    "rrt_iteration_limit_exhausted": 1761,
+    "timeout": 64,
+    "valid_success": 4602
+  },
+  "runtime_workload_correlations": {
+    "astar": {
+      "pearson_time_vs_collision_calls": 0.6854624147587736,
+      "pearson_time_vs_collision_calls_times_rectangle_count_upper_bound": 0.9375798994408208,
+      "pearson_time_vs_explored_nodes": 0.6072701831618521,
+      "proxy_note": "collision_calls * rectangle_count is an upper-bound proxy, not measured rectangle intersection tests",
+      "runs": 360
+    },
+    "prm": {
+      "pearson_time_vs_collision_calls": 0.5265669572187821,
+      "pearson_time_vs_collision_calls_times_rectangle_count_upper_bound": 0.7009579360184287,
+      "pearson_time_vs_explored_nodes": -0.41077133108561575,
+      "proxy_note": "collision_calls * rectangle_count is an upper-bound proxy, not measured rectangle intersection tests",
+      "runs": 3600
+    },
+    "rrt": {
+      "pearson_time_vs_collision_calls": 0.5741065637190299,
+      "pearson_time_vs_collision_calls_times_rectangle_count_upper_bound": 0.033592167460894544,
+      "pearson_time_vs_explored_nodes": 0.9330991548920875,
+      "proxy_note": "collision_calls * rectangle_count is an upper-bound proxy, not measured rectangle intersection tests",
+      "runs": 3600
+    }
+  },
+  "theoretical_complexity": {
+    "astar": "O(R^2 log R + C*M); memory O(R^2), where C is edge/endpoint collision calls",
+    "prm": "O(N^2*k + N*k*log(N*k) + N*k*M + N*k*log N); memory O(N*k)",
+    "rrt": "O(I^2 + I*M); memory O(I), due to full-tree nearest scans"
+  },
+  "time_limit_ms": 5000.0
+}

@@ -44,10 +44,31 @@ python3 scripts/build_site_data.py
 ```sh
 make src/benchmark.out
 python3 scripts/benchmark_prm_reuse.py \
-  --output-dir benchmark-results/prm-reuse-repeat
+  --output-dir benchmark-results/prm-reuse-repeat \
+  --legacy-same-endpoints
 python3 scripts/plot_results.py \
   --reuse-dir benchmark-results/prm-reuse-repeat
 ```
+
+최종 보고서용 추가 분석은 기준 8,640회 데이터를 읽기만 하며, 신규 PRM 재사용 실험과 산출물은 별도 디렉터리에 저장합니다. 20% 밀도의 지도 유형별 10개 지도에서 지도마다 기하학적으로 연결된 서로 다른 질의 5개를 사용하고, 10개 도로망 시드마다 재구축과 재사용 조건을 짝지어 비교합니다.
+
+```sh
+make src/benchmark.out
+python3 scripts/benchmark_prm_reuse.py \
+  --full-results benchmark-results/full-recommended-20261130-0502 \
+  --output-dir benchmark-results/final-report-20261202/prm-reuse-reproduction \
+  --maps-per-kind 10 \
+  --queries 5 \
+  --seed-first 20001 \
+  --seed-count 10
+python3 -m pip install -r requirements-analysis.txt
+python3 scripts/analyze_final_report.py \
+  --full-dir benchmark-results/full-recommended-20261130-0502 \
+  --reuse-dir benchmark-results/final-report-20261202/prm-reuse-reproduction \
+  --output-dir benchmark-results/final-report-20261202/analysis-reproduction
+```
+
+이미 결과 디렉터리가 있으면 덮어쓰지 않습니다. 재현 실행은 두 명령의 출력 경로를 새 이름으로 함께 변경하세요. 분석 디렉터리에는 연결성 판정·실패 분류·복잡도와 실제 작업량 비교·공통 성공 지도 경로 통계의 CSV/JSON 및 PNG가 생성됩니다. 방법과 한계는 [ANALYSIS.md](ANALYSIS.md)에 있습니다.
 
 전체 벤치마크를 새로 실행하는 명령은 아래와 같습니다. 5초 제한 기준 계산 시간만 최대 약 12시간이므로, 저장된 데이터가 있는 경우 실행하지 마세요.
 
@@ -67,7 +88,17 @@ python3 scripts/benchmark.py \
 | RRT | 37.2% | 321.03 ms | 1,962.26 |
 | PRM | 59.2% | 223.96 ms | 3,384.95 |
 
-RRT의 성공 경로 평균은 가장 짧지만 성공률이 낮으므로, 길이만으로 알고리즘 전체의 품질을 순위화할 수 없습니다. A* 해상도 400의 전체 평균 시간은 해상도 50의 약 96배였습니다. 별도 PRM 재사용 실험에서는 매 질의 도로망을 다시 생성할 때 평균 299.77 ms, 재사용 시 생성 비용을 5개 질의에 상각한 평균 63.67 ms(4.71× 차이)를 기록했습니다. 표본과 가설 검정은 [ANALYSIS.md](ANALYSIS.md)에 정리되어 있습니다.
+RRT의 성공 경로 평균은 성공한 실행만의 값이므로 성공률과 함께 해석해야 합니다. 세 알고리즘이 모두 성공한 동일 지도 152개에서 확률적 알고리즘의 성공 실행을 지도별로 먼저 평균하고, 지도마다 같은 가중치를 주면 다음과 같습니다.
+
+| 알고리즘 | 공통 성공 지도 | 성공 경로 수 | 지도별 평균 경로 길이 (평균 ± 표준편차) |
+|---|---:|---:|---:|
+| A* (resolution 100) | 152 | 152 | 1,500.37 ± 1,127.83 |
+| RRT | 152 | 1,334 | 2,284.49 ± 1,314.21 |
+| PRM | 152 | 1,330 | 1,762.99 ± 1,154.42 |
+
+선택 설정의 구현 기반 시간복잡도는 A* `O(R² log R + C·M)`, RRT `O(I² + I·M)`, PRM `O(N²k + Nk log(Nk) + NkM + Nk log N)`입니다. A* 격자 해상도 50에서 400으로 높일 때 측정 평균 시간은 26.07 ms에서 2,507.53 ms(96.18배)로 증가했고, 400 해상도 360회 중 64회는 5초 제한에 도달했습니다. `C`는 충돌 함수 호출 수이며, 실제 직사각형 교차 검사의 수가 아닙니다.
+
+기존 단일 시작·목표 재사용 실험 데이터는 그대로 보존했습니다. 새로 추가한 30개 지도·1,500개 짝비교 질의에서는 매번 재구축이 평균 209.37 ms, 도로망 재사용이 질의당 상각 43.05 ms(4.86×)였습니다. 결과 해석과 한계는 [ANALYSIS.md](ANALYSIS.md)에 있습니다.
 
 별도 튜닝 표본에서는 RRT 반복 상한 20,000회가 5/9 성공(평균 610.36 ms), 50,000회가 6/9 성공(2,133.96 ms)이었고, PRM N=1,000/k=30은 8/9 성공(222.49 ms)이었습니다. 표본이 작으므로 보편적인 최적 매개변수라는 뜻은 아닙니다.
 

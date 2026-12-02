@@ -19,6 +19,7 @@ from scripts.benchmark import (
     segment_collides,
     validate_visualization,
 )
+from scripts.benchmark_prm_reuse import write_csv_file
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,12 @@ RUNNER = ROOT / "src" / "benchmark.out"
 
 
 class TestBenchmarkRunner(unittest.TestCase):
+    def test_prm_experiment_csv_writer_uses_lf_line_endings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "results.csv"
+            write_csv_file(path, ["metric"], [{"metric": "value"}])
+            self.assertEqual(path.read_bytes(), b"metric\nvalue\n")
+
     def test_independent_collision_check_includes_rectangle_boundary(self):
         rectangle = [[4.0, 4.0, 6.0, 6.0]]
         self.assertTrue(segment_collides([0.0, 4.0], [10.0, 4.0], rectangle))
@@ -131,6 +138,76 @@ class TestBenchmarkRunner(unittest.TestCase):
                     validate_visualization(document, "prm_reuse", index)
                 )
 
+    def test_prm_reuse_accepts_distinct_endpoint_pairs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            map_file = directory / "open.map"
+            map_file.write_text(
+                "MAP 1\nSIZE 1000 1000\nMETA open 0 0 3\n"
+                "OBSTACLES 0\nSTART 50 50\nGOAL 950 950\n",
+                encoding="ascii",
+            )
+            pairs_file = directory / "pairs.txt"
+            pairs_file.write_text(
+                "100 100 900 900\n100 900 900 100\n",
+                encoding="ascii",
+            )
+            csv_file = directory / "reuse.csv"
+            json_file = directory / "reuse.json"
+            subprocess.run(
+                [
+                    str(RUNNER), "--map", str(map_file),
+                    "--algorithm", "prm-reuse", "--reuse-queries", "2",
+                    "--query-pairs", str(pairs_file),
+                    "--samples", "20", "--neighbors", "19", "--seed", "5",
+                    "--csv", str(csv_file), "--json", str(json_file),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            with csv_file.open(newline="", encoding="utf-8") as source:
+                rows = list(csv.DictReader(source))
+            document = json.loads(json_file.read_text(encoding="utf-8"))
+            self.assertEqual(
+                [(row["start_x"], row["start_y"], row["goal_x"], row["goal_y"])
+                 for row in rows],
+                [("100", "100", "900", "900"),
+                 ("100", "900", "900", "100")],
+            )
+            for index, row in enumerate(document["runs"]):
+                self.assertEqual(row["start"], [[100, 100], [100, 900]][index])
+                self.assertEqual(row["goal"], [[900, 900], [900, 100]][index])
+                self.assertTrue(
+                    validate_visualization(document, "prm_reuse", index)
+                )
+
+    def test_prm_rejects_malformed_query_pair_rows(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            map_file = directory / "open.map"
+            map_file.write_text(
+                "MAP 1\nSIZE 1000 1000\nMETA open 0 0 3\n"
+                "OBSTACLES 0\nSTART 50 50\nGOAL 950 950\n",
+                encoding="ascii",
+            )
+            pairs_file = directory / "pairs.txt"
+            pairs_file.write_text("100 100 900 900 extra\n", encoding="ascii")
+            result = subprocess.run(
+                [
+                    str(RUNNER), "--map", str(map_file),
+                    "--algorithm", "prm", "--query-pairs", str(pairs_file),
+                    "--samples", "20", "--neighbors", "19",
+                    "--csv", str(directory / "result.csv"),
+                    "--json", str(directory / "result.json"),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Unable to read valid query pairs", result.stderr)
+
     def test_tuning_plan_covers_requested_parameter_product(self):
         args = SimpleNamespace(
             algorithm_seed=10001,
@@ -221,6 +298,8 @@ class TestBenchmarkRunner(unittest.TestCase):
                 {row["experiment_id"] for row in resumed_rows},
                 {first_experiment_id},
             )
+            self.assertNotIn(b"\r", (output_dir / "results.csv").read_bytes())
+            self.assertNotIn(b"\r", (output_dir / "summary.csv").read_bytes())
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+algorithm,workload_metric,pearson_r,sample_count
+astar,explored_nodes,0.6072701831618521,360
+astar,collision_function_calls,0.6854624147587736,360
+astar,collision_calls_times_rectangle_count_upper_bound,0.9375798994408208,360
+rrt,explored_nodes,0.9330991548920875,3600
+rrt,collision_function_calls,0.5741065637190299,3600
+rrt,collision_calls_times_rectangle_count_upper_bound,0.033592167460894544,3600
+prm,explored_nodes,-0.41077133108561575,3600
+prm,collision_function_calls,0.5265669572187821,3600
+prm,collision_calls_times_rectangle_count_upper_bound,0.7009579360184287,3600

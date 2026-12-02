@@ -174,8 +174,8 @@ def validate_visualization(
         and run.get("query_index") == query_index
     )
     path = result["path"]
-    start = map_data["start"]
-    goal = map_data["goal"]
+    start = result.get("start", map_data["start"])
+    goal = result.get("goal", map_data["goal"])
     obstacles = map_data["obstacles"]
     width = map_data["width"]
     height = map_data["height"]
@@ -230,7 +230,9 @@ def write_summary(raw_csv: Path, summary_csv: Path, time_limit_ms: float) -> Non
         fieldnames.extend((f"{label}_mean", f"{label}_stddev", f"{label}_count"))
 
     with summary_csv.open("w", newline="", encoding="utf-8") as output:
-        writer = csv.DictWriter(output, fieldnames=fieldnames)
+        writer = csv.DictWriter(
+            output, fieldnames=fieldnames, lineterminator="\n"
+        )
         writer.writeheader()
         for group_key, group_rows in sorted(groups.items()):
             successes = [row for row in group_rows if row["status"] == "success"]
@@ -319,7 +321,9 @@ def append_runner_error(
         "compile_flags": compile_flags,
     })
     with raw_csv.open("a", newline="", encoding="utf-8") as output:
-        csv.DictWriter(output, fieldnames=CSV_FIELDS).writerow(row)
+        csv.DictWriter(
+            output, fieldnames=CSV_FIELDS, lineterminator="\n"
+        ).writerow(row)
 
 
 def job_parameters(job: dict[str, Any]) -> str:
@@ -417,7 +421,9 @@ def read_csv_rows(raw_csv: Path) -> list[dict[str, str]]:
 
 def write_csv_rows(raw_csv: Path, rows: list[dict[str, str]]) -> None:
     with raw_csv.open("w", newline="", encoding="utf-8") as output:
-        writer = csv.DictWriter(output, fieldnames=CSV_FIELDS)
+        writer = csv.DictWriter(
+            output, fieldnames=CSV_FIELDS, lineterminator="\n"
+        )
         writer.writeheader()
         writer.writerows(rows)
 

@@ -35,6 +35,7 @@ typedef struct {
     const char *experiment_id;
     const char *csv_path;
     const char *json_path;
+    const char *query_pairs_path;
     const char *compiler;
     const char *compile_flags;
     Algorithm algorithm;
@@ -49,11 +50,18 @@ typedef struct {
 } Options;
 
 typedef struct {
+    Point2D start;
+    Point2D goal;
+} QueryPair;
+
+typedef struct {
     const char *name;
     const char *parameters;
     const char *status;
     PerformanceResult performance;
     Path path;
+    Point2D start;
+    Point2D goal;
     size_t query_index;
     bool has_query_index;
     bool reused_roadmap;
@@ -74,6 +82,7 @@ static void printUsage(FILE *output, const char *program) {
             "  --samples N                 PRM sample count (default: 400)\n"
             "  --neighbors K               PRM neighbor count (default: 12)\n"
             "  --reuse-queries N           PRM roadmap reuse queries (default: 5)\n"
+            "  --query-pairs FILE          PRM endpoint rows: sx sy gx gy\n"
             "  --seed N                    RRT/PRM seed (default: 1)\n"
             "  --time-limit-ms N           Limit in (0, 5000] (default: 5000)\n"
             "  --csv FILE                  Append CSV row(s) (default: results.csv)\n"
@@ -153,6 +162,8 @@ static bool parseOptions(int argc, char **argv, Options *options) {
             if (!assignValue(argc, argv, &i, &options->csv_path)) return false;
         } else if (strcmp(argv[i], "--json") == 0) {
             if (!assignValue(argc, argv, &i, &options->json_path)) return false;
+        } else if (strcmp(argv[i], "--query-pairs") == 0) {
+            if (!assignValue(argc, argv, &i, &options->query_pairs_path)) return false;
         } else if (strcmp(argv[i], "--compiler") == 0) {
             if (!assignValue(argc, argv, &i, &options->compiler)) return false;
         } else if (strcmp(argv[i], "--compile-flags") == 0) {
@@ -200,6 +211,9 @@ static bool parseOptions(int argc, char **argv, Options *options) {
         }
     }
     return options->map_path != NULL && algorithm_set &&
+           (options->query_pairs_path == NULL ||
+            options->algorithm == ALGORITHM_PRM ||
+            options->algorithm == ALGORITHM_PRM_REUSE) &&
            options->time_limit_ms > 0.0 &&
            options->time_limit_ms <= ASTAR_MAX_TIME_LIMIT_MS &&
            options->resolution > 0 && options->rrt_step_size > 0.0 &&
@@ -251,16 +265,17 @@ static bool segmentHitsObstacleIndependently(
     return true;
 }
 
-static bool validatePathIndependently(const Map *map, const Path *path,
+static bool validatePathIndependently(const Map *map, Point2D start,
+                                      Point2D goal, const Path *path,
                                       double *length) {
     if (map == NULL || path == NULL || path->points == NULL ||
         path->count < 2 || length == NULL) {
         return false;
     }
-    if (path->points[0].x != map->start.x ||
-        path->points[0].y != map->start.y ||
-        path->points[path->count - 1].x != map->goal.x ||
-        path->points[path->count - 1].y != map->goal.y) {
+    if (path->points[0].x != start.x ||
+        path->points[0].y != start.y ||
+        path->points[path->count - 1].x != goal.x ||
+        path->points[path->count - 1].y != goal.y) {
         return false;
     }
     double total = 0.0;
@@ -349,9 +364,9 @@ static bool writeCsv(const Options *options, const Map *map,
             fputs(",,", file);
         }
         fprintf(file, ",%.10g,%.10g,%.10g,%.10g,%.10g,",
-                map->width, map->height, map->start.x, map->start.y,
-                map->goal.x);
-        fprintf(file, "%.10g,", map->goal.y);
+                map->width, map->height, run->start.x, run->start.y,
+                run->goal.x);
+        fprintf(file, "%.10g,", run->goal.y);
         csvString(file, run->name);
         fputc(',', file);
         csvString(file, run->parameters);
@@ -494,6 +509,9 @@ static bool writeJson(const Options *options, const Map *map,
         } else {
             fputs("null", file);
         }
+        fprintf(file, ", \"start\": [%.10g, %.10g], "
+                      "\"goal\": [%.10g, %.10g]",
+                run->start.x, run->start.y, run->goal.x, run->goal.y);
         fputs(", \"status\": ", file);
         writeJsonString(file, run->status);
         const bool is_prm = strcmp(run->name, "prm") == 0 ||
@@ -566,15 +584,21 @@ static bool writeJson(const Options *options, const Map *map,
 }
 
 static void runAlgorithm(const Options *options, const Map *map,
-                         const char *algorithm, RunRecord *run) {
+                         const char *algorithm, const QueryPair *query,
+                         RunRecord *run) {
     run->has_execution_time = true;
     run->name = algorithm;
+    run->start = query == NULL ? map->start : query->start;
+    run->goal = query == NULL ? map->goal : query->goal;
+    Map query_map = *map;
+    query_map.start = run->start;
+    query_map.goal = run->goal;
     char parameters[192];
     if (strcmp(algorithm, "astar") == 0) {
         (void)snprintf(parameters, sizeof(parameters), "resolution=%u",
                        options->resolution);
         const AStarStatus status = aStarSearch(
-            map, options->resolution, options->time_limit_ms,
+            &query_map, options->resolution, options->time_limit_ms,
             &run->path, &run->performance);
         run->status = statusName(algorithm, status);
     } else if (strcmp(algorithm, "rrt") == 0) {
@@ -582,7 +606,7 @@ static void runAlgorithm(const Options *options, const Map *map,
                        "step_size=%.10g;max_iterations=%zu",
                        options->rrt_step_size, options->rrt_max_iterations);
         const RrtStatus status = rrtSearch(
-            map, options->rrt_step_size, options->rrt_max_iterations,
+            &query_map, options->rrt_step_size, options->rrt_max_iterations,
             options->seed, options->time_limit_ms,
             &run->path, &run->performance);
         run->status = statusName(algorithm, status);
@@ -591,7 +615,7 @@ static void runAlgorithm(const Options *options, const Map *map,
                        "samples=%zu;neighbors=%zu",
                        options->prm_samples, options->prm_neighbors);
         const PrmStatus status = prmSearch(
-            map, options->prm_samples, options->prm_neighbors,
+            &query_map, options->prm_samples, options->prm_neighbors,
             options->seed, options->time_limit_ms,
             &run->path, &run->performance);
         run->status = statusName(algorithm, status);
@@ -604,8 +628,8 @@ static void runAlgorithm(const Options *options, const Map *map,
     }
     if (strcmp(run->status, "success") == 0) {
         double checked_length = 0.0;
-        run->path_valid =
-            validatePathIndependently(map, &run->path, &checked_length);
+        run->path_valid = validatePathIndependently(
+            map, run->start, run->goal, &run->path, &checked_length);
         if (!run->path_valid) {
             run->status = "invalid_path";
         } else {
@@ -619,7 +643,7 @@ static uint64_t addCounter(uint64_t left, uint64_t right) {
 }
 
 static void runPrmReuse(const Options *options, const Map *map,
-                        RunRecord *runs) {
+                        const QueryPair *queries, RunRecord *runs) {
     char parameters[192];
     (void)snprintf(parameters, sizeof(parameters),
                    "samples=%zu;neighbors=%zu;reuse_queries=%zu",
@@ -635,6 +659,8 @@ static void runPrmReuse(const Options *options, const Map *map,
     for (size_t i = 0; i < options->reuse_queries; i++) {
         RunRecord *run = &runs[i];
         run->name = "prm_reuse";
+        run->start = queries[i].start;
+        run->goal = queries[i].goal;
         run->parameters = strdup(parameters);
         run->has_query_index = true;
         run->query_index = i;
@@ -664,7 +690,7 @@ static void runPrmReuse(const Options *options, const Map *map,
 
         PerformanceResult query_result = {0};
         const PrmStatus query_status = prmRoadmapQuery(
-            roadmap, map->start, map->goal, options->time_limit_ms,
+            roadmap, run->start, run->goal, options->time_limit_ms,
             &run->path, &query_result);
         run->status = statusName("prm", query_status);
         run->query_ran = true;
@@ -691,8 +717,8 @@ static void runPrmReuse(const Options *options, const Map *map,
         }
         if (strcmp(run->status, "success") == 0) {
             double checked_length = 0.0;
-            run->path_valid =
-                validatePathIndependently(map, &run->path, &checked_length);
+            run->path_valid = validatePathIndependently(
+                map, run->start, run->goal, &run->path, &checked_length);
             if (!run->path_valid) {
                 run->status = "invalid_path";
             } else {
@@ -701,6 +727,55 @@ static void runPrmReuse(const Options *options, const Map *map,
         }
     }
     prmRoadmapFree(&roadmap);
+}
+
+static bool readQueryPairs(const char *path, size_t expected_count,
+                           const Map *map, QueryPair *queries) {
+    FILE *file = fopen(path, "r");
+    if (file == NULL) return false;
+    char line[256];
+    size_t count = 0;
+    bool valid = true;
+    while (fgets(line, sizeof(line), file) != NULL) {
+        if (strchr(line, '\n') == NULL) {
+            const int next_character = fgetc(file);
+            if (next_character != EOF) {
+                valid = false;
+                break;
+            }
+        }
+        double start_x = 0.0;
+        double start_y = 0.0;
+        double goal_x = 0.0;
+        double goal_y = 0.0;
+        char extra = '\0';
+        const int parsed = sscanf(line, " %lf %lf %lf %lf %c",
+                                  &start_x, &start_y, &goal_x, &goal_y,
+                                  &extra);
+        if (parsed == EOF) continue;
+        if (parsed != 4 || count >= expected_count) {
+            valid = false;
+            break;
+        }
+        queries[count] = (QueryPair){
+            .start = {.x = start_x, .y = start_y},
+            .goal = {.x = goal_x, .y = goal_y},
+        };
+        if (!pointInMapBounds(map, queries[count].start) ||
+            !pointInMapBounds(map, queries[count].goal) ||
+            pointCollidesWithMap(map, queries[count].start) ||
+            pointCollidesWithMap(map, queries[count].goal)) {
+            valid = false;
+            break;
+        }
+        count++;
+    }
+    const bool read_error = ferror(file) != 0;
+    const int close_status = fclose(file);
+    if (read_error || close_status != 0 || count != expected_count) {
+        valid = false;
+    }
+    return valid;
 }
 
 int main(int argc, char **argv) {
@@ -716,6 +791,27 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
+    const size_t query_count = options.algorithm == ALGORITHM_PRM_REUSE
+                                   ? options.reuse_queries
+                                   : 1;
+    QueryPair *queries = calloc(query_count, sizeof(*queries));
+    if (queries == NULL) {
+        freeMap(&map);
+        fprintf(stderr, "Unable to allocate query endpoint records\n");
+        return EXIT_FAILURE;
+    }
+    for (size_t i = 0; i < query_count; i++) {
+        queries[i] = (QueryPair){.start = map.start, .goal = map.goal};
+    }
+    if (options.query_pairs_path != NULL &&
+        !readQueryPairs(options.query_pairs_path, query_count, &map, queries)) {
+        free(queries);
+        freeMap(&map);
+        fprintf(stderr, "Unable to read valid query pairs: %s\n",
+                options.query_pairs_path);
+        return EXIT_FAILURE;
+    }
+
     const size_t capacity = options.algorithm == ALGORITHM_ALL
                                 ? 3
                                 : options.algorithm == ALGORITHM_PRM_REUSE
@@ -723,6 +819,7 @@ int main(int argc, char **argv) {
                                       : 1;
     RunRecord *runs = calloc(capacity, sizeof(*runs));
     if (runs == NULL) {
+        free(queries);
         freeMap(&map);
         fprintf(stderr, "Unable to allocate result records\n");
         return EXIT_FAILURE;
@@ -730,7 +827,7 @@ int main(int argc, char **argv) {
     size_t run_count = 0;
     if (options.algorithm == ALGORITHM_PRM_REUSE) {
         run_count = options.reuse_queries;
-        runPrmReuse(&options, &map, runs);
+        runPrmReuse(&options, &map, queries, runs);
     } else {
         const char *names[] = {"astar", "rrt", "prm"};
         for (size_t i = 0; i < 3; i++) {
@@ -738,7 +835,11 @@ int main(int argc, char **argv) {
                 (int)options.algorithm != (int)i) {
                 continue;
             }
-            runAlgorithm(&options, &map, names[i], &runs[run_count]);
+            runAlgorithm(&options, &map, names[i],
+                         options.algorithm == ALGORITHM_PRM
+                             ? &queries[0]
+                             : NULL,
+                         &runs[run_count]);
             run_count++;
         }
     }
@@ -765,6 +866,7 @@ int main(int argc, char **argv) {
         freePath(&runs[i].path);
     }
     free(runs);
+    free(queries);
     freeMap(&map);
     return valid ? EXIT_SUCCESS : EXIT_FAILURE;
 }
